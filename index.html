@@ -16137,7 +16137,7 @@ async function vote(choice){const r=await server('app_vote',{p_choice:choice||nu
  const list=r.options.map(o=>{const n=r.counts[o]||0,b=btn('',()=>vote(o),'vote'+(r.mine===o?' on':'')),bar=el('progress');bar.max=total||1;bar.value=n;b.append(el('span',`${o} · ${n}`),bar);return b});
  const extra=[];if(isAdminSession()){const i=el('input');i.placeholder='Варианты через запятую';i.value=r.options.join(', ');
   extra.push(i,btn('Сохранить варианты',async()=>{const v=i.value.split(',').map(x=>x.trim()).filter(Boolean);const x=await sb('adm_kv_set',{p_pass:adminPass(),p_k:'vote_options',p_v:v});x&&x.ok?vote():showToast('Не сохранилось','error')}))}
- sheet('🗳️ Кого добавить следующим?',el('p','Один голос на игрока, его можно изменить.'),...list,...extra)}
+ sheet('🗳️ '+(r.title||'Кого добавить следующим?'),el('p','Один голос на игрока, его можно изменить.'),...list,...extra)}
 /* что нового */
 const VER='2026-12-27';
 function news(){const u=el('ul');['Профили игроков и голосование за бреинрота','Космическая музыка и праздничные темы','Ежедневные квесты, история игр и подсказки','Инопланетянин-помощник и новый фон','Сайт можно добавить на экран телефона'].forEach(x=>u.append(el('li',x)));sheet('✨ Что нового',u);put('cb_news',VER)}
@@ -16603,6 +16603,32 @@ const sync=async()=>{const r=await sb('app_drops',{}).catch(()=>null);if(r&&r.ok
 t.onclick=async()=>{const r=await sb('adm_kv_set',{p_pass:adminPass(),p_k:'showAdminDrops',p_v:!shown}).catch(()=>null);
  if(r&&r.ok){shown=!shown;paint();showToast(shown?'Ваши дропы видны всем':'Ваши дропы скрыты','success')}else showToast('Не получилось сохранить','error')};
 setInterval(()=>{if(t.offsetParent)sync()},4000);
+})();
+</script>
+<style id="cb-v70">
+#cb-voteadm{margin:18px 0;padding:18px;border-radius:22px;border:1px solid #7b3fe0;background:#10062c;color:#fff}
+#cb-voteadm input,#cb-voteadm textarea{width:100%;box-sizing:border-box;margin:6px 0 12px;padding:12px}
+#cb-voteadm textarea{min-height:120px}
+html body #cb-voteadm .btn{width:auto;margin:4px 6px 0 0;padding:10px 18px}
+</style>
+<script id="cb-v70js">
+(()=>{
+const tab=document.getElementById('admin-content'),box=document.createElement('section');box.id='cb-voteadm';
+box.innerHTML='<h3>🗳️ Голосование</h3><label>Вопрос<input maxlength="80" placeholder="Кого добавить следующим?"></label><label>Варианты, каждый с новой строки<textarea></textarea></label><button type="button" class="btn">Сохранить</button><button type="button" class="btn">Обнулить голоса</button><p></p>';
+tab.prepend(box);
+const title=box.querySelector('input'),opts=box.querySelector('textarea'),[save,reset]=box.querySelectorAll('button'),out=box.querySelector('p');
+let loaded=false;
+async function load(){const r=await sb('app_vote',{...sbMe(),p_choice:null}).catch(()=>null);if(!r||!r.ok){out.textContent='Не удалось загрузить голосование.';return}
+ if(!loaded){title.value=r.title||'';opts.value=r.options.join('\n');loaded=true}
+ out.textContent='Голоса: '+(r.options.map(o=>`${o}: ${r.counts[o]||0}`).join(' · ')||'вариантов нет')}
+const set=(k,v)=>sb('adm_kv_set',{p_pass:adminPass(),p_k:k,p_v:v}).catch(()=>null);
+save.onclick=async()=>{const list=[...new Set(opts.value.split('\n').map(x=>x.trim().slice(0,40)).filter(Boolean))].slice(0,12);
+ if(list.length<2){showToast('Нужно хотя бы два варианта','error');return}
+ const a=await set('vote_options',list),b=await set('vote_title',title.value.trim()||'Кого добавить следующим?');
+ if(a&&a.ok&&b&&b.ok){showToast('Голосование обновлено','success');loaded=false;load()}else showToast('Не сохранилось','error')};
+reset.onclick=()=>showConfirmModal('Удалить все голоса?',async()=>{const r=await sb('adm_votes_reset',{p_pass:adminPass()}).catch(()=>null);
+ showToast(r&&r.ok?'Голоса обнулены':'Не получилось. Запустите update.sql.',r&&r.ok?'success':'error');load()});
+let seen=false;setInterval(()=>{const v=!!tab.offsetParent;if(v&&!seen){loaded=false;load()}seen=v},600);
 })();
 </script>
 </body>
