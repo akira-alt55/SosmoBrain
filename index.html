@@ -15287,7 +15287,7 @@ window.startUpgrade=function(){
     upgraderCurrentPointerAngle=to%360;isUpgradingSpinning=false;
     if(isGold)updateBalance(prize.price);
     histAdd('upgrade',(win?'Успех: ':'Неудача: ')+src.name+' → '+prize.name);
-    win?sndWin():sndLose();if(win){confetti(isGold?150:80);pushLiveDrop(currentUser,prize)}
+    win?sndWin():sndLose();if(win){confetti(isGold?150:80);pushLiveDrop(currentUser,prize,'🔮 Апгрейдер')}
     renderInventory();renderUpgraderPicker();const g=gold;updateUpgraderSlotsUI();
     showUpgInline(win,isGold?`★ ГОЛД! ${prize.name} и +${prize.price} 🪙`:win?`Успех! Получен ${prize.name}`:'Мимо. Предмет потерян.');
     gold=0;badge.classList.remove('show')};
@@ -15359,7 +15359,7 @@ function fix(){document.querySelectorAll('body *:not(script,style,svg *)').forEa
 if(!(e.matches('input,select,textarea')||[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())))return;
 const l=lum(getComputedStyle(e).color);if(l!==null&&l<.35&&!lightBg(e)){e.style.setProperty('color','#f1ecff','important');e.style.setProperty('-webkit-text-fill-color','#f1ecff','important')}})}
 let t;const later=()=>{clearTimeout(t);t=setTimeout(fix,200)};
-addEventListener('click',later);later();
+/* сплошная проверка цветов по каждому клику убрана: она подвешивала сайт */setTimeout(fix,1500);
 })();
 </script>
 <style id="cb-v5">
@@ -15940,7 +15940,7 @@ html body #cb-gate button.no{background:none!important;border-color:transparent;
 <p>Сайт только для взрослых. Коины и предметы здесь виртуальные и не имеют денежной ценности.</p>
 <details><summary>Политика конфиденциальности</summary>
 <ul>
-<li>Другие игроки видят ваш ник, аватар и сколько у вас кейсов, апгрейдов и предметов. Ваш голос в опросе учитывается в общем счёте.</li>
+<li>Другие игроки видят ваш ник, аватар и сколько у вас кейсов, апгрейдов и предметов, а также ваши лучшие предметы и дропы. Ваш голос в опросе учитывается в общем счёте.</li>
 <li>Мы храним ваш ник, а при входе через Telegram ваш Telegram ID и имя.</li>
 <li>Также храним игровой прогресс: баланс, инвентарь, статистику, квесты и промокоды.</li>
 <li>Чтобы аккаунт не занял другой человек, используется идентификатор устройства. Настройки и прогресс сохраняются в браузере.</li>
@@ -16491,19 +16491,19 @@ const skip=el('button','⏭ Пропустить прокрутку');skip.type=
 setInterval(()=>{const spin=[...document.querySelectorAll('.roulette-track:not(.done)')].some(e=>e.getClientRects().length);if(skip.hidden===spin)skip.hidden=!spin},150);
 /* лайв-дропы: только настоящие, из Supabase */
 const bar=el('section');bar.id='cb-live';bar.setAttribute('aria-label','Лайв дропы');document.querySelector('header').after(bar);
-window.pushLiveDrop=function(who,item){
+window.pushLiveDrop=function(who,item,src){
  if(!item||!currentUser)return;
- sb('app_drop',{...sbMe(),p_item:{name:item.name,price:Math.round(Number(item.price)||0),icon:item.icon||''},p_src:''}).then(()=>setTimeout(load,300)).catch(()=>{})};
+ sb('app_drop',{...sbMe(),p_item:{name:item.name,price:Math.round(Number(item.price)||0),icon:item.icon||''},p_src:src||''}).then(()=>setTimeout(load,300)).catch(()=>{})};
 let sig='';
 const gem=p=>p>=500?'#ff3b4e':p>=100?'#ffb020':p>=40?'#b45cff':p>=20?'#3ddc84':p>=10?'#35b8ff':'#8d93a8';
 const card=(d,cls)=>{const c=el('div'),img=el('img');c.className='d'+cls;c.style.setProperty('--gem',gem(d.price));img.alt='';img.src=d.icon;c.append(img,el('div',d.name),el('div',d.who+' · '+d.price+' 🪙'));return c};
-async function load(){if(document.hidden)return;const r=await sb('app_drops',{}).catch(()=>null);const list=r&&r.ok?r.drops:null;
+async function load(){if(document.hidden||document.querySelector('#cb-live .d:hover,#cb-live .d.flip'))return;const r=await sb('app_drops',{}).catch(()=>null);const list=r&&r.ok?r.drops:null;
  const now=JSON.stringify(list&&[list.map(d=>d.id),r.best&&r.best.id,r.hours]);if(now===sig)return;sig=now;bar.textContent='';bar.append(el('b','● LIVE'));
  if(!list){bar.append(el('span','Лента недоступна: запустите новый CosmoBrain.sql в Supabase.'));return}
- if(r.best){const b=card(r.best,' best');b.dataset.left='🏆 '+r.hours+'ч';b.title='Лучший дроп дня';bar.append(b)}
+ if(r.best){const b=cbLiveCard(r.best,true,r.hours);b.title='Лучший дроп за 24 часа';bar.append(b)}
  if(!list.length&&!r.best){bar.append(el('span','Пока нет дропов'));return}
- for(const d of list)bar.append(card(d,''))}
-load();setInterval(load,6000);
+ for(const d of list)bar.append(cbLiveCard(d))}
+setTimeout(load,300);setInterval(load,10000);
 })();
 </script>
 <style id="cb-v50">
@@ -16631,5 +16631,76 @@ reset.onclick=()=>showConfirmModal('Удалить все голоса?',async()
 let seen=false;setInterval(()=>{const v=!!tab.offsetParent;if(v&&!seen){loaded=false;load()}seen=v},600);
 })();
 </script>
+<style id="cb-v80">
+html body[class][class] #cb-live .d{display:block!important;padding:0!important;height:144px;min-height:144px;border:0!important;background:none!important;box-shadow:none!important;perspective:700px;cursor:pointer}
+#cb-live .d:hover .f,#cb-live .d.flip .f{visibility:hidden;transition:visibility 0s .17s}
+#cb-live .k{visibility:hidden}
+#cb-live .d:hover .k,#cb-live .d.flip .k{visibility:visible;transition:visibility 0s .17s}
+@media(hover:none){#cb-live .d:hover:not(.flip) .f{visibility:visible}#cb-live .d:hover:not(.flip) .k{visibility:hidden}}
+#cb-live .d::before,#cb-live .d::after{display:none!important}
+#cb-live .in{position:relative;height:100%;transform-style:preserve-3d;transition:transform .35s}
+#cb-live .d.flip .in{transform:rotateY(180deg)}
+@media(hover:hover){#cb-live .d:hover .in{transform:rotateY(180deg)}}
+#cb-live .f,#cb-live .k{position:absolute;inset:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 5px;border-radius:18px;border:1px solid #2c2158;background:radial-gradient(ellipse at 50% 105%,#2b2463,#111026 65%);-webkit-backface-visibility:hidden;backface-visibility:hidden;overflow:hidden;text-align:center}
+#cb-live .k{transform:rotateY(180deg);background:linear-gradient(160deg,#2a0f70,#0b0524);border-color:#8b55e8}
+#cb-live .best .f,#cb-live .best .k{border:2px solid #ffcf4a;box-shadow:0 0 16px rgba(255,207,74,.4)}
+#cb-live .f::after{content:"";position:absolute;right:9px;top:9px;width:10px;height:10px;rotate:45deg;background:var(--gem);box-shadow:0 0 8px var(--gem)}
+#cb-live .best .f::before{content:attr(data-left);position:absolute;left:6px;top:6px;padding:2px 7px;border-radius:8px;background:#ffcf4a;color:#2b1600;font-size:.66rem;font-weight:900}
+#cb-live .f img{width:68px;height:68px;object-fit:contain}
+#cb-live .k img{width:46px;height:40px;object-fit:contain}
+#cb-live .k i{font-style:normal;font-size:30px;line-height:40px}
+html body[class][class] #cb-live :is(.f,.k) span{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.72rem;font-weight:800;color:#fff}
+html body[class][class] #cb-live .price{color:#ffd25a!important}
+html body[class][class] #cb-live .dim{color:#b4a8d6!important;font-weight:500!important}
+html body[class][class] #cb-live .k button{margin-top:3px;padding:4px 14px;border-radius:99px;border:1px solid #c79bff;background:#5a1cc0;color:#fff;font-size:.72rem;font-weight:800;cursor:pointer}
+@media(max-width:900px){html body[class][class] #cb-live .d{width:132px}}
+#cb-who{position:fixed;inset:0;margin:auto;width:min(420px,92vw);height:fit-content;max-height:88vh;box-sizing:border-box;padding:22px;border-radius:28px;border:1px solid #9d63ee;background:#14063a;color:#fff;text-align:center}
+#cb-who::backdrop{background:rgba(3,0,12,.85)}
+#cb-who .ava{width:92px;height:92px;border-radius:50%;object-fit:cover;font-size:60px;display:inline-block}
+#cb-who .g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+#cb-who .g>div{padding:8px 4px;border-radius:14px;background:#220b60;font-size:.75rem;overflow:hidden}
+#cb-who .g img{width:52px;height:52px;object-fit:contain}
+html body #cb-who button{padding:11px 30px;border-radius:99px;border:0;background:#7a18d8;color:#fff;font-weight:800;cursor:pointer}
+</style>
+<script id="cb-v80js">
+(()=>{
+/* заявки на сайте не используются, а их отправка зацикливала сохранение */
+window.uploadMyRequests=async function(){};
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;if(c)e.className=c;return e};
+const pic=src=>{const i=el('img');i.alt='';i.loading='lazy';i.src=src;return i};
+const dlg=el('dialog');dlg.id='cb-who';document.body.append(dlg);
+async function profile(id){if(!currentUser)return openAuthModal();
+ const r=await sb('app_player',{...sbMe(),p_drop:id}).catch(()=>null);
+ if(!r||!r.ok)return showToast('Профиль не открылся. Запустите update2.sql в Supabase.','error');
+ const ava=r.ava?pic(r.ava):el('span','👽');ava.className='ava';
+ const stats=el('div',undefined,'g'),top=el('div',undefined,'g');
+ [['Кейсов',r.cases],['Апгрейдов',r.upgrades],['Предметов',r.items]].forEach(([n,v])=>{const d=el('div');d.append(el('b',String(v)),el('br'),el('small',n));stats.append(d)});
+ r.top.forEach(t=>{const d=el('div');d.append(pic(t.icon),el('div',t.name),el('div',t.price+' 🪙'));top.append(d)});
+ const close=el('button','Закрыть');close.type='button';close.onclick=()=>dlg.close();
+ dlg.replaceChildren(ava,el('h2',r.name),stats,el('h3',r.top.length?'Лучшие предметы':'Инвентарь пуст'),top,close);if(!dlg.open)dlg.showModal()}
+const GAMES=[['Апгрейд','🔮'],['GOLD','🌟'],['Dice','🎲'],['Fuse','🌌'],['Crash','🚀'],['Промо','🎟️'],['Розыгрыш','🎡']];
+window.cbLiveCard=function(d,best,hours){
+ const c=el('div',undefined,'d'+(best?' best':'')),inner=el('div',undefined,'in'),f=el('div',undefined,'f'),k=el('div',undefined,'k');
+ c.style.setProperty('--gem',d.price>=500?'#ff3b4e':d.price>=100?'#ffb020':d.price>=40?'#b45cff':d.price>=20?'#3ddc84':d.price>=10?'#35b8ff':'#8d93a8');
+ if(best)f.dataset.left='🏆 '+hours+'ч';
+ f.append(pic(d.icon),el('span',d.name));
+ const src=d.src||'',title=src.replace(/^[^\p{L}\p{N}]+/u,''),box=Object.values(defaultCasesData).find(x=>x.title===title),game=GAMES.find(g=>src.includes(g[0]));
+ const b=el('button','Профиль');b.type='button';b.onclick=e=>{e.stopPropagation();profile(d.id)};
+ k.append(box&&src.includes('📦')?pic(box.img):el('i',game?game[1]:'📦'),el('span',title||'Неизвестно'),el('span',d.who,'dim'),el('span',d.price+' 🪙','price'),b);
+ inner.append(f,k);c.append(inner);c.onclick=()=>c.classList.toggle('flip');return c};
+})();
+</script>
+<style id="cb-flip2">
+/* переворот без 3D: лицевая сторона сжимается, оборотная раскрывается, кнопка нажимается */
+#cb-live .in{transform:none!important;transform-style:flat!important}
+#cb-live .f,#cb-live .k{backface-visibility:visible!important;-webkit-backface-visibility:visible!important}
+html body[class] #cb-live .f{visibility:visible!important;transform:scaleX(1)!important;transition:transform .16s .16s,visibility 0s!important}
+html body[class] #cb-live .k{visibility:hidden!important;transform:scaleX(0)!important;transition:transform .16s,visibility 0s .16s!important}
+html body[class] #cb-live .d.flip .f{visibility:hidden!important;transform:scaleX(0)!important;transition:transform .16s,visibility 0s .16s!important}
+html body[class] #cb-live .d.flip .k{visibility:visible!important;transform:scaleX(1)!important;transition:transform .16s .16s,visibility 0s .16s!important}
+@media(hover:hover){
+ html body[class] #cb-live .d:hover .f{visibility:hidden!important;transform:scaleX(0)!important;transition:transform .16s,visibility 0s .16s!important}
+ html body[class] #cb-live .d:hover .k{visibility:visible!important;transform:scaleX(1)!important;transition:transform .16s .16s,visibility 0s .16s!important}}
+</style>
 </body>
 </html>
