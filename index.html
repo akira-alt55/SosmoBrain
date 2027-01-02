@@ -16339,19 +16339,17 @@ add();setInterval(add,1000);
 const done=new Map();
 const load=src=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.referrerPolicy='no-referrer';i.onload=()=>ok(i);i.onerror=no;i.src=src});
 function cut(img){
- const k=Math.min(1,180/Math.max(img.naturalWidth,img.naturalHeight)),W=Math.max(1,Math.round(img.naturalWidth*k)),H=Math.max(1,Math.round(img.naturalHeight*k));
+ const k=Math.min(1,320/Math.max(img.naturalWidth,img.naturalHeight)),W=Math.max(1,Math.round(img.naturalWidth*k)),H=Math.max(1,Math.round(img.naturalHeight*k));
  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(img,0,0,W,H);const d=x.getImageData(0,0,W,H),p=d.data;
  const white=n=>p[n*4+3]>0&&Math.min(p[n*4],p[n*4+1],p[n*4+2])>232;
  if([0,W-1,W*(H-1),W*H-1].filter(white).length<2)return null; /* фон не белый, не трогаем */
  const q=[],seen=new Uint8Array(W*H),push=n=>{if(!seen[n]&&white(n)){seen[n]=1;q.push(n)}};
  for(let i=0;i<W;i++){push(i);push(W*(H-1)+i)}for(let j=0;j<H;j++){push(W*j);push(W*j+W-1)}
  while(q.length){const n=q.pop(),a=n%W;p[n*4+3]=0;if(a)push(n-1);if(a<W-1)push(n+1);if(n>=W)push(n-W);if(n<W*(H-1))push(n+W)}
- x.putImageData(d,0,0);return new Promise(ok=>c.toBlob(b=>ok(b&&URL.createObjectURL(b)),'image/png'))}
+ x.putImageData(d,0,0);return c.toDataURL('image/png')}
 let queue=Promise.resolve();
-function clean(src){if(!done.has(src))done.set(src,queue=queue.catch(()=>{}).then(()=>load(src)).catch(()=>load('https://images.weserv.nl/?w=320&output=png&url='+encodeURIComponent(src.replace(/^https?:\/\//,'')))).then(i=>new Promise(ok=>(window.requestIdleCallback||setTimeout)(ok,{timeout:700})).then(()=>cut(i))).catch(()=>null));return done.get(src)}
-const seen=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting){seen.unobserve(x.target);work(x.target)}}),{rootMargin:'100px'});
-function fix(img){if(/catbox/.test(img.getAttribute('src')||''))seen.observe(img)}
-function work(img){const src=img.getAttribute('src')||'';if(!/^https:\/\/(files\.catbox\.moe)/.test(src))return;clean(src).then(out=>{if(out&&img.getAttribute('src')===src)img.src=out})}
+function clean(src){if(!done.has(src))done.set(src,queue=queue.catch(()=>{}).then(()=>load(src)).catch(()=>load('https://images.weserv.nl/?w=320&output=png&url='+encodeURIComponent(src.replace(/^https?:\/\//,'')))).then(cut).catch(()=>null));return done.get(src)}
+function fix(img){const src=img.getAttribute('src')||'';if(!/^https:\/\/(files\.catbox\.moe)/.test(src))return;clean(src).then(out=>{if(out&&img.getAttribute('src')===src)img.src=out})}
 const scan=n=>{if(n.nodeType!==1)return;if(n.tagName==='IMG')fix(n);else n.querySelectorAll('img').forEach(fix)};
 new MutationObserver(ms=>ms.forEach(m=>m.type==='attributes'?scan(m.target):m.addedNodes.forEach(scan))).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
 scan(document.body);
@@ -16724,11 +16722,10 @@ bar.addEventListener('click',e=>{const c=e.target.closest('.d');if(!c||e.target.
  const on=!c.classList.contains('flip');bar.querySelectorAll('.d.flip').forEach(x=>x.classList.remove('flip'));c.classList.toggle('flip',on)},true);
 /* версия в настройках, чтобы видеть, обновился ли сайт */
 const set=document.getElementById('cb-set');new MutationObserver(()=>{const c=set.querySelector('.card');if(!c||c.querySelector('.ver'))return;
- const v=document.createElement('small');v.className='ver';v.style.cssText='display:block;text-align:center;opacity:.6';v.textContent='Версия сайта: 4';c.append(v)}).observe(set,{childList:true,subtree:true});
+ const v=document.createElement('small');v.className='ver';v.style.cssText='display:block;text-align:center;opacity:.6';v.textContent='Версия сайта: 5';c.append(v)}).observe(set,{childList:true,subtree:true});
 })();
 </script>
 <style id="cb-v100">
-.roulette-item,.case-item-preview-card,#cb-prof .it,.inv-card,.picker-card{content-visibility:auto;contain-intrinsic-size:150px 180px}
 #cb-abuse{position:sticky;top:0;z-index:950;text-align:center;padding:10px;font-weight:800;color:#fff;background:linear-gradient(90deg,#2a0c6e,#6a1fd0,#2a0c6e)}
 #cb-abuse.on{background:linear-gradient(90deg,#b3122f,#ff6a1a,#b3122f);font-size:1.15rem}
 #cb-abuse[hidden],#cb-event[hidden],#cb-say[hidden],#cb-ban[hidden]{display:none!important}
@@ -16778,8 +16775,10 @@ const bar=el('div');bar.id='cb-abuse';bar.hidden=true;document.querySelector('he
 const say=el('div');say.id='cb-say';say.hidden=true;const ban=el('div','⛔ Ваш аккаунт заблокирован администратором.');ban.id='cb-ban';ban.hidden=true;
 const card=el('div');card.id='cb-event';card.hidden=true;document.body.append(say,card,ban);
 let abuse=null,offset=0,sayTimer=0,shown=0,closed=0,parts=null;
-function showSay(text){const d=el('div');d.append(el('small','📢 АДМИН'),text);say.replaceChildren(d);say.hidden=false;clearTimeout(sayTimer);sayTimer=setTimeout(()=>say.hidden=true,8000)}
-say.onclick=()=>say.hidden=true;
+let typer=0;
+function showSay(text){const d=el('div'),line=el('span');d.append(el('small','📢 АДМИН'),line);say.replaceChildren(d);say.hidden=false;say.setAttribute('aria-label',text);
+ clearTimeout(sayTimer);clearInterval(typer);const chars=[...String(text)];let n=0;
+ typer=setInterval(()=>{line.textContent=chars.slice(0,++n).join('');if(n>=chars.length){clearInterval(typer);sayTimer=setTimeout(()=>say.hidden=true,8000)}},55)}
 const clock=s=>{const d=s/86400|0,h=(s/3600|0)%24,m=(s/60|0)%60;return(d?d+'д ':'')+[h,m,s%60].map(x=>String(x).padStart(2,'0')).join(':')};
 function paintBar(){const now=Date.now()/1000+offset;let t='',on=false;
  if(abuse&&now<abuse.end){if(now<abuse.at)t='⏳ До админ абьюза: '+clock(Math.ceil(abuse.at-now));else{t='🔥 АДМИН АБЬЮЗ ИДЁТ 🔥';on=true}}
@@ -16860,5 +16859,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('#cb-social butto
 })();
 </script>
 <script>(()=>{let e=document.getElementById('hdr-snow');while(e&&e.parentElement&&!e.parentElement.classList.contains('header-right'))e=e.parentElement;if(e)e.style.setProperty('display','none','important')})();</script>
+<style id="cb-say-top">
+html body #cb-say{inset:auto 0 auto 0!important;top:calc(env(safe-area-inset-top,0px) + 8px)!important;background:none!important;pointer-events:none;align-items:flex-start;padding:0 10px}
+html body #cb-say div{max-width:1100px;width:100%;box-sizing:border-box;padding:18px 20px;background:rgba(28,8,82,.9);border:3px solid #ffcf4a;font-size:clamp(2rem,6.5vw,4.2rem);line-height:1.15;text-shadow:0 4px 0 #2a0760,0 0 24px #9b2cff;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+html body #cb-say small{font-size:clamp(.9rem,2vw,1.2rem)}
+html body #cb-say,html body #cb-say *{pointer-events:none!important}
+</style>
 </body>
 </html>
